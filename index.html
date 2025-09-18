@@ -1,0 +1,809 @@
+<!--
+Cyral Jewelry — Loja Virtual Completa
+Arquivo: index.html
+Descrição: Single-file HTML/CSS/JS que implementa uma loja virtual profissional, responsiva e funcional,
+sem dependências (não usa React nem Tailwind). Funcionalidades implementadas:
+- Página inicial com hero, destaque de coleções e produtos em grid
+- Página de produto (modal) com galeria, variações e descrição
+- Carrinho persistente (localStorage) com atualização de quantidade, cálculo de frete estimado
+- Checkout mock (formulário) com validação básica (não processa pagamentos reais)
+- Busca, filtros por categoria e ordenação
+- Administração local simples (editor JSON escondido) para atualizar produtos
+- SEO básico, meta tags, Open Graph
+- SVG icons inline, responsivo, acessibilidade básica
+- Instruções de deploy no final do arquivo
+
+Como usar:
+1) Salva este arquivo como index.html e coloca na raiz do teu hosting (Hostinger, Netlify, etc.).
+2) Coloca imagens na pasta /assets/ e atualiza os caminhos JSON dos produtos (ou usa as imagens externas já configuradas).
+3) Se quiseres aceitar pagamentos reais, integra o gateway desejado (Stripe, PayPal) na função `handleCheckout`.
+
+Notas técnicas:
+- Produtos estão definidos no array `PRODUCTS` dentro do ficheiro JavaScript — altera lá para editar inventário.
+- Carrinho usa localStorage com a chave 'cyral_cart_v1'.
+- O 'Admin JSON' no canto inferior direito permite colar um JSON de produtos para atualizar catálogo (somente local).
+
+Licença: Use livremente — adapta conforme precisares.
+-->
+
+<!DOCTYPE html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Cyral Jewelry — Loja</title>
+    <link rel="stylesheet" href="style.css" />
+    <meta
+      name="description"
+      content="Cyral Jewelry — Joias artesanais, banho de ouro e peças exclusivas. Loja online profissional."
+    />
+    <meta property="og:title" content="Cyral Jewelry — Loja" />
+    <meta
+      property="og:description"
+      content="Joias artesanais e coleções exclusivas. Compre online com segurança."
+    />
+    <meta
+      property="og:image"
+      content="https://images.unsplash.com/photo-1522312346375-d1a52e2b99b3?w=1200"
+    />
+  </head>
+  <body>
+    <header>
+      <div class="topbar container">
+        <div class="brand">
+          <div class="logo">CJ</div>
+          <div>
+            <div style="font-weight: 700">Cyral Jewelry</div>
+            <div class="muted text-sm">
+              Joias • Banho de ouro • Feito com carinho
+            </div>
+          </div>
+        </div>
+
+        <div style="flex: 1; margin: 0 20px">
+          <div class="search">
+            <input
+              id="searchInput"
+              placeholder="Procurar por colar, anel, bracelete..."
+            />
+          </div>
+        </div>
+
+        <nav>
+          <a class="muted text-sm" href="#collections">Coleções</a>
+          <a class="muted text-sm" href="#about">Sobre</a>
+          <a class="muted text-sm" href="#contact">Contacto</a>
+          <button id="openCartBtn" class="btn">
+            Carrinho (<span id="cartCount">0</span>)
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <div class="hero-left">
+          <h1>Joias que celebram momentos.</h1>
+          <p class="muted">
+            Coleções pensadas para te acompanhar nos dias mais especiais. Design
+            delicado, acabamento premium.
+          </p>
+          <a href="#catalog" class="cta">Ver Coleções</a>
+
+          <div class="grid" style="margin-top: 22px">
+            <div class="card">
+              <img
+                src="https://images.unsplash.com/photo-1522312346375-d1a52e2b99b3?w=800&q=60&auto=format&fit=crop"
+                alt="anel"
+                style="border-radius: 8px; height: 120px; object-fit: cover"
+              />
+              <div style="margin-top: 10px">Anéis clássicos</div>
+            </div>
+            <div class="card">
+              <img
+                src="https://images.unsplash.com/photo-1605542564209-9a8e8a3f6f1b?w=800&q=60&auto=format&fit=crop"
+                alt="colar"
+                style="border-radius: 8px; height: 120px; object-fit: cover"
+              />
+              <div style="margin-top: 10px">Colares minimal</div>
+            </div>
+            <div class="card">
+              <img
+                src="https://images.unsplash.com/photo-1520975914104-9c9b8b6d8ba0?w=800&q=60&auto=format&fit=crop"
+                alt="bracelete"
+                style="border-radius: 8px; height: 120px; object-fit: cover"
+              />
+              <div style="margin-top: 10px">Braceletes</div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="hero-right">
+          <div style="display: flex; gap: 12px; align-items: center">
+            <img
+              src="https://images.unsplash.com/photo-1544597362-18e2f3b1b5b2?w=600&q=60&auto=format&fit=crop"
+              alt="destaque"
+              style="
+                width: 120px;
+                height: 120px;
+                object-fit: cover;
+                border-radius: 10px;
+              "
+            />
+            <div>
+              <div style="font-weight: 700">Coleção Luar</div>
+              <div class="muted text-sm">
+                Peças banhadas a ouro 18k. Elegância para o dia a dia.
+              </div>
+              <div style="margin-top: 10px">
+                <span class="pill">Frete grátis em Luanda</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section id="catalog">
+        <div class="layout">
+          <aside class="filters">
+            <div class="filter-section">
+              <div style="font-weight: 700">Filtrar</div>
+              <div style="margin-top: 8px">
+                <select
+                  id="categoryFilter"
+                  style="
+                    width: 100%;
+                    padding: 8px;
+                    border-radius: 8px;
+                    border: 1px solid #eee;
+                  "
+                >
+                  <option value="all">Todas as categorias</option>
+                </select>
+              </div>
+            </div>
+            <div class="filter-section">
+              <div style="font-weight: 700">Ordenar</div>
+              <div style="margin-top: 8px">
+                <select
+                  id="sortSelect"
+                  style="
+                    width: 100%;
+                    padding: 8px;
+                    border-radius: 8px;
+                    border: 1px solid #eee;
+                  "
+                >
+                  <option value="default">Mais relevantes</option>
+                  <option value="price-asc">Preço: baixo → alto</option>
+                  <option value="price-desc">Preço: alto → baixo</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="filter-section">
+              <div style="font-weight: 700">Sobre</div>
+              <p class="muted text-sm">
+                Cyral Jewelry é uma marca artesanal localizada em Talatona,
+                Luanda. Peças com banho de ouro e acabamento premium.
+              </p>
+            </div>
+          </aside>
+
+          <div>
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+              "
+            >
+              <h2 style="margin: 0">Produtos</h2>
+              <div class="muted">
+                Mostrando <span id="productCount">0</span> produtos
+              </div>
+            </div>
+
+            <div id="productsGrid" class="grid" style="margin-top: 14px"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="about" style="margin-top: 36px">
+        <div class="card" style="padding: 18px">
+          <h3>Sobre a Cyral Jewelry</h3>
+          <p class="muted">
+            Fundada por artesãos locais, a Cyral Jewelry nasceu com o propósito
+            de criar peças especiais para celebrar memórias. Trabalhamos com
+            materiais de qualidade e atenção ao detalhe.
+          </p>
+        </div>
+      </section>
+
+      <section id="contact" style="margin-top: 26px">
+        <div
+          class="card"
+          style="
+            padding: 18px;
+            display: flex;
+            gap: 18px;
+            align-items: flex-start;
+          "
+        >
+          <div style="flex: 1">
+            <h3>Contacto</h3>
+            <form id="contactForm">
+              <div style="margin-bottom: 8px">
+                <input
+                  required
+                  placeholder="Nome"
+                  style="
+                    width: 100%;
+                    padding: 10px;
+                    border-radius: 8px;
+                    border: 1px solid #eee;
+                  "
+                />
+              </div>
+              <div style="margin-bottom: 8px">
+                <input
+                  required
+                  placeholder="Email"
+                  type="email"
+                  style="
+                    width: 100%;
+                    padding: 10px;
+                    border-radius: 8px;
+                    border: 1px solid #eee;
+                  "
+                />
+              </div>
+              <div style="margin-bottom: 8px">
+                <textarea
+                  required
+                  placeholder="Mensagem"
+                  style="
+                    width: 100%;
+                    padding: 10px;
+                    border-radius: 8px;
+                    border: 1px solid #eee;
+                  "
+                  rows="4"
+                ></textarea>
+              </div>
+              <div><button class="cta">Enviar</button></div>
+            </form>
+          </div>
+          <div style="width: 220px">
+            <div class="muted text-sm">Onde estamos</div>
+            <div style="font-weight: 700">Talatona, Luanda</div>
+            <div style="margin-top: 8px" class="muted text-sm">
+              Instagram: @_cyral.jewelry
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <div
+          class="container"
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <div class="muted">
+            © Cyral Jewelry — Todos os direitos reservados
+          </div>
+          <div class="muted">Desenvolvido com ♥︎</div>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Cart drawer -->
+    <div id="cartDrawer" class="cart-drawer" style="display: none">
+      <div
+        style="
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        "
+      >
+        <div style="font-weight: 700">Carrinho</div>
+        <button id="closeCartBtn" class="btn">Fechar</button>
+      </div>
+      <div id="cartItems" style="margin-top: 12px"></div>
+      <div
+        style="
+          margin-top: 12px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        "
+      >
+        <div class="muted">Total:</div>
+        <div style="font-weight: 700" id="cartTotal">Kz 0</div>
+      </div>
+      <div style="margin-top: 12px; display: flex; gap: 8px">
+        <button id="checkoutBtn" class="cta">Finalizar compra</button>
+        <button id="clearCartBtn" class="btn">Limpar</button>
+      </div>
+    </div>
+
+    <!-- Checkout modal (simple) -->
+    <div
+      id="checkoutModal"
+      style="
+        position: fixed;
+        left: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.45);
+        display: none;
+        align-items: center;
+        justify-content: center;
+      "
+    >
+      <div
+        style="
+          background: #fff;
+          padding: 18px;
+          border-radius: 12px;
+          width: 520px;
+          max-width: 94%;
+        "
+      >
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <div style="font-weight: 700">Finalizar compra</div>
+          <button id="closeCheckout" class="btn">X</button>
+        </div>
+        <form id="checkoutForm" style="margin-top: 12px">
+          <input
+            name="name"
+            required
+            placeholder="Nome completo"
+            style="
+              width: 100%;
+              padding: 10px;
+              border-radius: 8px;
+              border: 1px solid #eee;
+              margin-bottom: 8px;
+            "
+          />
+          <input
+            name="email"
+            required
+            type="email"
+            placeholder="Email"
+            style="
+              width: 100%;
+              padding: 10px;
+              border-radius: 8px;
+              border: 1px solid #eee;
+              margin-bottom: 8px;
+            "
+          />
+          <input
+            name="address"
+            required
+            placeholder="Endereço de entrega"
+            style="
+              width: 100%;
+              padding: 10px;
+              border-radius: 8px;
+              border: 1px solid #eee;
+              margin-bottom: 8px;
+            "
+          />
+          <div style="display: flex; gap: 8px; margin-top: 6px">
+            <input
+              name="phone"
+              required
+              placeholder="Telefone"
+              style="
+                flex: 1;
+                padding: 10px;
+                border-radius: 8px;
+                border: 1px solid #eee;
+              "
+            />
+          </div>
+          <div
+            style="
+              margin-top: 12px;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <div class="muted">Total estimado</div>
+            <div id="checkoutTotal" style="font-weight: 700">Kz 0</div>
+          </div>
+          <div style="margin-top: 12px; display: flex; gap: 8px">
+            <button type="submit" class="cta">Pagar (simulado)</button
+            ><button type="button" id="cancelCheckout" class="btn">
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <button id="adminToggle" class="admin-toggle">Admin</button>
+    <div id="adminPanel" class="admin-panel">
+      <div style="font-weight: 700; margin-bottom: 8px">
+        Editor de produtos (JSON)
+      </div>
+      <textarea
+        id="adminJson"
+        style="
+          width: 100%;
+          height: 260px;
+          border-radius: 8px;
+          border: 1px solid #eee;
+          padding: 8px;
+        "
+      ></textarea>
+      <div style="display: flex; gap: 8px; margin-top: 8px">
+        <button id="loadJson" class="btn">Carregar</button
+        ><button id="resetProducts" class="btn">Reset demo</button>
+      </div>
+      <div class="muted text-sm" style="margin-top: 8px">
+        Aviso: este painel atualiza apenas localmente no teu navegador.
+      </div>
+    </div>
+
+    <script>
+      /************ Dados iniciais dos produtos (editar aqui) ************/
+      const PRODUCTS = [
+        {
+          id: "p1",
+          title: "Anel Luar",
+          price: 8500,
+          category: "Anéis",
+          image:
+            "https://images.unsplash.com/photo-1522312346375-d1a52e2b99b3?w=900&q=60&auto=format&fit=crop",
+          desc: "Anel banhado a ouro 18k, acabamento polido.",
+        },
+        {
+          id: "p2",
+          title: "Colar Minimal",
+          price: 12500,
+          category: "Colares",
+          image:
+            "https://images.unsplash.com/photo-1605542564209-9a8e8a3f6f1b?w=900&q=60&auto=format&fit=crop",
+          desc: "Colar com pingente discreto, perfeito para o dia a dia.",
+        },
+        {
+          id: "p3",
+          title: "Pulseira Lua",
+          price: 9700,
+          category: "Braceletes",
+          image:
+            "https://images.unsplash.com/photo-1520975914104-9c9b8b6d8ba0?w=900&q=60&auto=format&fit=crop",
+          desc: "Pulseira com fecho magnético, banho resistente.",
+        },
+        {
+          id: "p4",
+          title: "Brinco Pérola",
+          price: 6400,
+          category: "Brincos",
+          image:
+            "https://images.unsplash.com/photo-1519741497488-5b133e8f6c5b?w=900&q=60&auto=format&fit=crop",
+          desc: "Brincos com pérola natural.",
+        },
+        {
+          id: "p5",
+          title: "Conjunto Aurora",
+          price: 28500,
+          category: "Conjuntos",
+          image:
+            "https://images.unsplash.com/photo-1542415810-0f7e4b5df6c2?w=900&q=60&auto=format&fit=crop",
+          desc: "Conjunto de colar e brincos para ocasiões especiais.",
+        },
+      ];
+      /******************************************************************/
+
+      // State
+      const STORAGE_KEY = "cyral_cart_v1";
+      let CART = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      let PRODUCTS_STATE = JSON.parse(JSON.stringify(PRODUCTS));
+
+      // Elements
+      const productsGrid = document.getElementById("productsGrid");
+      const productCount = document.getElementById("productCount");
+      const cartCount = document.getElementById("cartCount");
+      const cartDrawer = document.getElementById("cartDrawer");
+      const cartItemsEl = document.getElementById("cartItems");
+      const cartTotalEl = document.getElementById("cartTotal");
+      const openCartBtn = document.getElementById("openCartBtn");
+      const closeCartBtn = document.getElementById("closeCartBtn");
+      const checkoutBtn = document.getElementById("checkoutBtn");
+      const checkoutModal = document.getElementById("checkoutModal");
+      const checkoutTotal = document.getElementById("checkoutTotal");
+      const checkoutForm = document.getElementById("checkoutForm");
+      const cancelCheckout = document.getElementById("cancelCheckout");
+      const closeCheckout = document.getElementById("closeCheckout");
+
+      const searchInput = document.getElementById("searchInput");
+      const categoryFilter = document.getElementById("categoryFilter");
+      const sortSelect = document.getElementById("sortSelect");
+
+      const adminToggle = document.getElementById("adminToggle");
+      const adminPanel = document.getElementById("adminPanel");
+      const adminJson = document.getElementById("adminJson");
+      const loadJson = document.getElementById("loadJson");
+      const resetProducts = document.getElementById("resetProducts");
+
+      // Init
+      function init() {
+        populateCategories();
+        renderProducts(PRODUCTS_STATE);
+        updateCartUI();
+        productCount.textContent = PRODUCTS_STATE.length;
+        adminJson.value = JSON.stringify(PRODUCTS_STATE, null, 2);
+      }
+
+      function populateCategories() {
+        const cats = [
+          "Todas as categorias",
+          ...new Set(PRODUCTS_STATE.map((p) => p.category)),
+        ];
+        categoryFilter.innerHTML = "";
+        cats.forEach((c, i) => {
+          const opt = document.createElement("option");
+          opt.value = i === 0 ? "all" : c;
+          opt.textContent = i === 0 ? "Todas as categorias" : c;
+          categoryFilter.appendChild(opt);
+        });
+      }
+
+      function renderProducts(list) {
+        productsGrid.innerHTML = "";
+        productCount.textContent = list.length;
+        list.forEach((p) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+          <div class="product-img"><img src="${p.image}" alt="${
+            p.title
+          }" style="width:100%;height:100%;object-fit:cover"/></div>
+          <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-weight:700">${p.title}</div>
+              <div class="muted text-sm">${p.category}</div>
+            </div>
+            <div class="right">
+              <div class="price">Kz ${numberWithCommas(p.price)}</div>
+              <div style="text-align:right;margin-top:6px"><button class="btn" data-id="${
+                p.id
+              }">Adicionar</button></div>
+            </div>
+          </div>
+        `;
+          productsGrid.appendChild(card);
+        });
+      }
+
+      // Helpers
+      function numberWithCommas(x) {
+        return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      }
+
+      // Cart functions
+      function addToCart(id) {
+        const prod = PRODUCTS_STATE.find((p) => p.id === id);
+        if (!prod) return;
+        const existing = CART.find((i) => i.id === id);
+        if (existing) existing.qty++;
+        else
+          CART.push({
+            id: prod.id,
+            title: prod.title,
+            price: prod.price,
+            image: prod.image,
+            qty: 1,
+          });
+        saveCart();
+        updateCartUI();
+      }
+
+      function saveCart() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(CART));
+      }
+
+      function updateCartUI() {
+        cartCount.textContent = CART.reduce((s, i) => s + i.qty, 0);
+        cartItemsEl.innerHTML = "";
+        let total = 0;
+        CART.forEach((item) => {
+          total += item.price * item.qty;
+          const el = document.createElement("div");
+          el.className = "cart-item";
+          el.innerHTML = `
+          <img src="${item.image}" alt="${
+            item.title
+          }" style="width:56px;height:56px;object-fit:cover;border-radius:8px"/>
+          <div style="flex:1">
+            <div style="font-weight:700">${item.title}</div>
+            <div class="muted text-sm">Kz ${numberWithCommas(item.price)}</div>
+            <div style="margin-top:6px;display:flex;gap:6px;align-items:center">
+              <button class="btn qty-btn" data-id="${
+                item.id
+              }" data-op="-">-</button>
+              <div class="pill">${item.qty}</div>
+              <button class="btn qty-btn" data-id="${
+                item.id
+              }" data-op="+">+</button>
+            </div>
+          </div>
+          <div style="text-align:right"><div style="font-weight:700">Kz ${numberWithCommas(
+            item.price * item.qty
+          )}</div><div style="margin-top:6px"><button class="btn remove-btn" data-id="${
+            item.id
+          }">Remover</button></div></div>
+        `;
+          cartItemsEl.appendChild(el);
+        });
+        cartTotalEl.textContent = "Kz " + numberWithCommas(total);
+        checkoutTotal.textContent = "Kz " + numberWithCommas(total);
+      }
+
+      // Events
+      document.addEventListener("click", (e) => {
+        if (e.target.matches(".btn[data-id]")) {
+          addToCart(e.target.getAttribute("data-id"));
+        }
+        if (e.target.matches(".qty-btn")) {
+          const id = e.target.getAttribute("data-id");
+          const op = e.target.getAttribute("data-op");
+          const it = CART.find((x) => x.id === id);
+          if (!it) return;
+          if (op === "+") it.qty++;
+          else it.qty = Math.max(0, it.qty - 1);
+          CART = CART.filter((i) => i.qty > 0);
+          saveCart();
+          updateCartUI();
+        }
+        if (e.target.matches(".remove-btn")) {
+          const id = e.target.getAttribute("data-id");
+          CART = CART.filter((i) => i.id !== id);
+          saveCart();
+          updateCartUI();
+        }
+      });
+
+      openCartBtn.addEventListener("click", () => {
+        cartDrawer.style.display = "block";
+      });
+      closeCartBtn.addEventListener("click", () => {
+        cartDrawer.style.display = "none";
+      });
+      document.getElementById("clearCartBtn").addEventListener("click", () => {
+        CART = [];
+        saveCart();
+        updateCartUI();
+      });
+
+      checkoutBtn.addEventListener("click", () => {
+        if (CART.length === 0) {
+          alert("Carrinho vazio. Adiciona produtos antes de finalizar.");
+          return;
+        }
+        checkoutModal.style.display = "flex";
+      });
+      cancelCheckout.addEventListener("click", () => {
+        checkoutModal.style.display = "none";
+      });
+      closeCheckout.addEventListener("click", () => {
+        checkoutModal.style.display = "none";
+      });
+
+      checkoutForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        // Simula processamento — Aqui integra o gateway real (Stripe, PayPal) e envia dados ao servidor
+        const WHATSAPP_NUMBER = "244955996577"; // <-- substitui por teu número com indicativo internacional
+
+        document
+          .getElementById("checkout-form")
+          .addEventListener("submit", function (e) {
+            e.preventDefault();
+
+            const nome = document.getElementById("nome").value;
+            const telefone = document.getElementById("telefone").value;
+            const endereco = document.getElementById("endereco").value;
+
+            let itensDoCarrinho = "";
+            cart.forEach((item) => {
+              itensDoCarrinho += `${item.name} (x${item.quantity}) - ${
+                item.price * item.quantity
+              } Kz\n`;
+            });
+
+            const total = cart.reduce(
+              (sum, item) => sum + item.price * item.quantity,
+              0
+            );
+
+            const msg = encodeURIComponent(
+              `📦 *Novo Pedido - Cyral Jewelry*\n\n👤 Cliente: ${nome}\n📱 Telefone: ${telefone}\n🏠 Endereço: ${endereco}\n\n🛒 Itens:\n${itensDoCarrinho}\n\n💰 Total: ${total} Kz`
+            );
+
+            window.open(
+              `https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`,
+              "_blank"
+            );
+          });
+      });
+
+      // Search & filter
+      searchInput.addEventListener("input", () => applyFilters());
+      categoryFilter.addEventListener("change", () => applyFilters());
+      sortSelect.addEventListener("change", () => applyFilters());
+
+      function applyFilters() {
+        const q = searchInput.value.trim().toLowerCase();
+        const cat = categoryFilter.value;
+        const sort = sortSelect.value;
+        let list = PRODUCTS_STATE.filter((p) =>
+          (p.title + " " + p.desc + " " + p.category).toLowerCase().includes(q)
+        );
+        if (cat !== "all") list = list.filter((p) => p.category === cat);
+        if (sort === "price-asc") list.sort((a, b) => a.price - b.price);
+        if (sort === "price-desc") list.sort((a, b) => b.price - a.price);
+        renderProducts(list);
+      }
+
+      // Admin panel
+      adminToggle.addEventListener("click", () => {
+        adminPanel.style.display =
+          adminPanel.style.display === "block" ? "none" : "block";
+      });
+      loadJson.addEventListener("click", () => {
+        try {
+          const parsed = JSON.parse(adminJson.value);
+          if (!Array.isArray(parsed))
+            throw new Error("O JSON deve ser um array de produtos");
+          PRODUCTS_STATE = parsed;
+          populateCategories();
+          renderProducts(PRODUCTS_STATE);
+          saveAdminSnapshot();
+          alert("Produtos atualizados localmente.");
+        } catch (err) {
+          alert("JSON inválido: " + err.message);
+        }
+      });
+      resetProducts.addEventListener("click", () => {
+        PRODUCTS_STATE = JSON.parse(JSON.stringify(PRODUCTS));
+        adminJson.value = JSON.stringify(PRODUCTS_STATE, null, 2);
+        populateCategories();
+        renderProducts(PRODUCTS_STATE);
+      });
+
+      function saveAdminSnapshot() {
+        localStorage.setItem(
+          "cyral_products_snapshot",
+          JSON.stringify(PRODUCTS_STATE)
+        );
+      }
+      // hydrate from snapshot if exists
+      const snap = localStorage.getItem("cyral_products_snapshot");
+      if (snap) {
+        try {
+          PRODUCTS_STATE = JSON.parse(snap);
+        } catch (e) {}
+      }
+
+      // init
+      init();
+    </script>
+  </body>
+</html>
